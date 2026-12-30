@@ -373,15 +373,43 @@
                     <label class="block font-semibold text-slate-700 mb-1">Link Google Drive / File Surat Jadi <span class="text-red-500">*</span></label>
                     <input type="url" id="in-final-url" required placeholder="https://drive.google.com/file/d/..." class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
                 </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Jumlah NUP</label>
+                        <input type="text" id="in-final-nup" placeholder="Contoh: 5" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nilai Perolehan</label>
+                        <input type="text" id="in-final-perolehan" placeholder="Contoh: Rp 100.000.000" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nilai Limit</label>
+                        <input type="text" id="in-final-limit" placeholder="Contoh: Rp 85.000.000" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
+                    </div>
+                </div>
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Nomor Surat Jadi / Catatan Akhir (Opsional)</label>
                     <input type="text" id="in-final-note" placeholder="Contoh: SK telah ditandatangani & siap diunduh" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Jumlah NUP</label>
+                        <input type="number" id="in-jumlah-nup" min="0" placeholder="0" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nilai Perolehan</label>
+                        <input type="text" id="in-nilai-perolehan" placeholder="Rp ..." class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nilai Limit</label>
+                        <input type="text" id="in-nilai-limit" placeholder="Rp ..." class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
+                    </div>
                 </div>
                 <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
                     <button type="button" onclick="closeModal('modal-selesai')" class="px-4 py-2 rounded-lg font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
                     <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition">
                         <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
-                        <span>Tandai Selesai</span>
+                        <span id="btn-selesai-label">Tandai Selesai</span>
                     </button>
                 </div>
             </form>
@@ -661,8 +689,8 @@
                         saveMasterChecklist();
                     }
                     renderAll();
-                    setSyncIndicator('online', 'Online (Sheets)');
-                    if (showNotif) showToast('Data berhasil disegarkan dari Google Sheets!', 'success');
+                    setSyncIndicator('online', 'Online');
+                    if (showNotif) showToast('Data berhasil disegarkan!', 'success');
                 } else {
                     setSyncIndicator('error', 'Gagal Sinkron');
                     if (showNotif) showToast('Gagal sinkron: ' + (data.message || 'Status tidak ok'), 'error');
@@ -684,7 +712,7 @@
                     body: JSON.stringify({ action: 'saveItem', item })
                 });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
-                setSyncIndicator('online', 'Online (Sheets)');
+                setSyncIndicator('online', 'Online');
             } catch (err) {
                 console.error('Error pushItemToCloud:', err);
                 setSyncIndicator('error', 'Offline / Lokal');
@@ -702,7 +730,7 @@
                     body: JSON.stringify({ action: 'saveMasterChecklist', masterChecklist })
                 });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
-                setSyncIndicator('online', 'Online (Sheets)');
+                setSyncIndicator('online', 'Online');
             } catch (err) {
                 console.error('Error pushMasterChecklistToCloud:', err);
                 setSyncIndicator('error', 'Offline / Lokal');
@@ -724,7 +752,7 @@
                 if (!res.ok || data.status === 'error') {
                     throw new Error(data.message || ('HTTP ' + res.status));
                 }
-                setSyncIndicator('online', 'Online (Sheets)');
+                setSyncIndicator('online', 'Online');
             } catch (err) {
                 console.error('Error deleteItemFromCloud:', err);
                 setSyncIndicator('error', 'Offline / Lokal');
@@ -1003,9 +1031,22 @@
                                 <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Unduh / Lihat Surat Jadi
                             </a>
                             ${item.finalNote ? `<p class="text-[11px] text-slate-500 mt-1">${escapeHtml(item.finalNote)}</p>` : ''}
+                            ${(item.jumlahNup || item.nilaiPerolehan || item.nilaiLimit) ? `
+                                <div class="mt-1.5 text-[10px] text-slate-600 bg-slate-50 border border-slate-200 rounded px-2 py-1 space-y-0.5">
+                                    ${item.jumlahNup ? `<div><strong>NUP:</strong> ${escapeHtml(item.jumlahNup)}</div>` : ''}
+                                    ${item.nilaiPerolehan ? `<div><strong>Nilai Perolehan:</strong> ${escapeHtml(item.nilaiPerolehan)}</div>` : ''}
+                                    ${item.nilaiLimit ? `<div><strong>Nilai Limit:</strong> ${escapeHtml(item.nilaiLimit)}</div>` : ''}
+                                </div>
+                            ` : ''}
                         </td>
                         <td class="py-3 px-4 text-right whitespace-nowrap">
-                            <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Selesai</span>
+                            <div class="inline-flex items-center gap-1.5">
+                                <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Selesai</span>
+                                <button type="button" onclick="openSelesaiModal('${item.id}')"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-semibold text-[11px] transition" title="Edit isian surat selesai">
+                                    <i data-lucide="pencil" class="w-3 h-3"></i> Edit
+                                </button>
+                            </div>
                         </td>
                     `;
                 }
@@ -1104,6 +1145,13 @@
                     detailBox = `
                         <div class="rounded-lg p-3 bg-emerald-50 border border-emerald-200 space-y-2">
                             <div class="text-[11px] font-semibold text-emerald-900">Surat jadi telah selesai diproses dan tersedia:</div>
+                            ${(item.jumlahNup || item.nilaiPerolehan || item.nilaiLimit) ? `
+                                <div class="text-[11px] text-emerald-900 bg-white/70 border border-emerald-200/80 rounded-lg px-2.5 py-1.5 space-y-0.5">
+                                    ${item.jumlahNup ? `<div><span class="font-semibold">Jumlah NUP:</span> ${escapeHtml(item.jumlahNup)}</div>` : ''}
+                                    ${item.nilaiPerolehan ? `<div><span class="font-semibold">Nilai Perolehan:</span> ${escapeHtml(item.nilaiPerolehan)}</div>` : ''}
+                                    ${item.nilaiLimit ? `<div><span class="font-semibold">Nilai Limit:</span> ${escapeHtml(item.nilaiLimit)}</div>` : ''}
+                                </div>
+                            ` : ''}
                             ${item.finalNote ? `<p class="text-[11px] text-emerald-800">${escapeHtml(item.finalNote)}</p>` : ''}
                             <a href="${escapeAttr(item.finalFileUrl)}" target="_blank" rel="noopener noreferrer"
                                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-semibold text-[11px] transition">
@@ -1240,7 +1288,10 @@
                 catatanPerbaikanP2: '',
                 posisi: 'Pengolah',
                 finalFileUrl: '',
-                finalNote: ''
+                finalNote: '',
+                jumlahNup: '',
+                nilaiPerolehan: '',
+                nilaiLimit: ''
             };
             state.items.unshift(newItem);
             saveData();
@@ -1487,10 +1538,40 @@
             const item = state.items.find(i => i.id === id);
             if (!item) return;
             activeSelesaiId = id;
+            const isEdit = item.stage === 'selesai';
+            document.querySelector('#modal-selesai h3').textContent = isEdit
+                ? 'Edit Isian Surat Selesai'
+                : 'Upload Surat Jadi (Menu Selesai)';
+            document.getElementById('btn-selesai-label').textContent = isEdit
+                ? 'Simpan Perubahan'
+                : 'Tandai Selesai';
             document.getElementById('selesai-info').innerHTML = `<strong>${escapeHtml(item.kantah)}</strong> — ${escapeHtml(item.nomor)}<br>${escapeHtml(item.perihal)}`;
             document.getElementById('in-final-url').value = item.finalFileUrl || '';
             document.getElementById('in-final-note').value = item.finalNote || '';
+            document.getElementById('in-jumlah-nup').value = item.jumlahNup || '';
+            document.getElementById('in-nilai-perolehan').value = item.nilaiPerolehan || '';
+            document.getElementById('in-nilai-limit').value = item.nilaiLimit || '';
             document.getElementById('modal-selesai').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function handleConfirmSelesai(e) {
+            e.preventDefault();
+            const item = state.items.find(i => i.id === activeSelesaiId);
+            if (!item) return;
+            const isEdit = item.stage === 'selesai';
+            item.stage = 'selesai';
+            item.posisi = 'Sekjen';
+            item.finalFileUrl = document.getElementById('in-final-url').value.trim();
+            item.finalNote = document.getElementById('in-final-note').value.trim();
+            item.jumlahNup = document.getElementById('in-jumlah-nup').value.trim();
+            item.nilaiPerolehan = document.getElementById('in-nilai-perolehan').value.trim();
+            item.nilaiLimit = document.getElementById('in-nilai-limit').value.trim();
+            saveData();
+            pushItemToCloud(item);
+            closeModal('modal-selesai');
+            renderAll();
+            showToast(isEdit ? 'Isian surat selesai berhasil diperbarui!' : 'Surat jadi berhasil diunggah ke menu Selesai!', 'success');
         }
 
         function handleConfirmSelesai(e) {
@@ -1500,6 +1581,9 @@
             item.stage = 'selesai';
             item.posisi = 'Sekjen';
             item.finalFileUrl = document.getElementById('in-final-url').value.trim();
+            item.jumlahNup = document.getElementById('in-final-nup').value.trim();
+            item.nilaiPerolehan = document.getElementById('in-final-perolehan').value.trim();
+            item.nilaiLimit = document.getElementById('in-final-limit').value.trim();
             item.finalNote = document.getElementById('in-final-note').value.trim();
             saveData();
             pushItemToCloud(item);
