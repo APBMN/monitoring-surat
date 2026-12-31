@@ -392,15 +392,15 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Jumlah NUP</label>
-                        <input type="number" id="in-jumlah-nup" min="0" placeholder="0" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
+                        <input type="text" inputmode="numeric" id="in-jumlah-nup" oninput="formatInputRibuan(this)" placeholder="0" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Nilai Perolehan</label>
-                        <input type="text" id="in-nilai-perolehan" placeholder="Rp ..." class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
+                        <input type="text" inputmode="numeric" id="in-nilai-perolehan" oninput="formatInputRupiah(this)" placeholder="Rp0,-" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Nilai Limit</label>
-                        <input type="text" id="in-nilai-limit" placeholder="Rp ..." class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
+                        <input type="text" inputmode="numeric" id="in-nilai-limit" oninput="formatInputRupiah(this)" placeholder="Rp0,-" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
                     </div>
                 </div>
                 <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
@@ -1050,9 +1050,9 @@
                             ${item.finalNote ? `<p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(item.finalNote)}</p>` : ''}
                             ${(item.jumlahNup || item.nilaiPerolehan || item.nilaiLimit) ? `
                                 <div class="mt-1.5 text-[10px] text-slate-600 bg-slate-50 border border-slate-200 rounded px-2 py-1 space-y-0.5">
-                                    ${item.jumlahNup ? `<div><strong>NUP:</strong> ${escapeHtml(item.jumlahNup)}</div>` : ''}
-                                    ${item.nilaiPerolehan ? `<div><strong>Nilai Perolehan:</strong> ${escapeHtml(item.nilaiPerolehan)}</div>` : ''}
-                                    ${item.nilaiLimit ? `<div><strong>Nilai Limit:</strong> ${escapeHtml(item.nilaiLimit)}</div>` : ''}
+                                    ${item.jumlahNup ? `<div><strong>NUP:</strong> ${escapeHtml(formatRibuan(item.jumlahNup))}</div>` : ''}
+                                    ${item.nilaiPerolehan ? `<div><strong>Nilai Perolehan:</strong> ${escapeHtml(formatRupiah(item.nilaiPerolehan))}</div>` : ''}
+                                    ${item.nilaiLimit ? `<div><strong>Nilai Limit:</strong> ${escapeHtml(formatRupiah(item.nilaiLimit))}</div>` : ''}
                                 </div>
                             ` : ''}
                         </td>
@@ -1165,9 +1165,9 @@
                             ${item.finalDate ? `<div class="text-[11px] font-medium text-emerald-800">Tanggal Surat Jadi: ${escapeHtml(formatTanggalSurat(item.finalDate))}</div>` : ''}
                             ${(item.jumlahNup || item.nilaiPerolehan || item.nilaiLimit) ? `
                                 <div class="text-[11px] text-emerald-900 bg-white/70 border border-emerald-200/80 rounded-lg px-2.5 py-1.5 space-y-0.5">
-                                    ${item.jumlahNup ? `<div><span class="font-semibold">Jumlah NUP:</span> ${escapeHtml(item.jumlahNup)}</div>` : ''}
-                                    ${item.nilaiPerolehan ? `<div><span class="font-semibold">Nilai Perolehan:</span> ${escapeHtml(item.nilaiPerolehan)}</div>` : ''}
-                                    ${item.nilaiLimit ? `<div><span class="font-semibold">Nilai Limit:</span> ${escapeHtml(item.nilaiLimit)}</div>` : ''}
+                                    ${item.jumlahNup ? `<div><span class="font-semibold">Jumlah NUP:</span> ${escapeHtml(formatRibuan(item.jumlahNup))}</div>` : ''}
+                                    ${item.nilaiPerolehan ? `<div><span class="font-semibold">Nilai Perolehan:</span> ${escapeHtml(formatRupiah(item.nilaiPerolehan))}</div>` : ''}
+                                    ${item.nilaiLimit ? `<div><span class="font-semibold">Nilai Limit:</span> ${escapeHtml(formatRupiah(item.nilaiLimit))}</div>` : ''}
                                 </div>
                             ` : ''}
                             ${item.finalNote ? `<p class="text-[11px] text-emerald-800">${escapeHtml(item.finalNote)}</p>` : ''}
@@ -1620,9 +1620,9 @@
             document.getElementById('in-final-url').value = item.finalFileUrl || '';
             document.getElementById('in-final-note').value = item.finalNote || '';
             document.getElementById('in-final-date').value = item.finalDate || '';
-            document.getElementById('in-jumlah-nup').value = item.jumlahNup || '';
-            document.getElementById('in-nilai-perolehan').value = item.nilaiPerolehan || '';
-            document.getElementById('in-nilai-limit').value = item.nilaiLimit || '';
+            document.getElementById('in-jumlah-nup').value = item.jumlahNup ? formatRibuan(item.jumlahNup) : '';
+            document.getElementById('in-nilai-perolehan').value = item.nilaiPerolehan ? formatRupiah(item.nilaiPerolehan) : '';
+            document.getElementById('in-nilai-limit').value = item.nilaiLimit ? formatRupiah(item.nilaiLimit) : '';
             document.getElementById('modal-selesai').classList.remove('hidden');
             lucide.createIcons();
         }
@@ -1637,9 +1637,9 @@
             item.finalFileUrl = document.getElementById('in-final-url').value.trim();
             item.finalNote = document.getElementById('in-final-note').value.trim();
             item.finalDate = document.getElementById('in-final-date').value;
-            item.jumlahNup = document.getElementById('in-jumlah-nup').value.trim();
-            item.nilaiPerolehan = document.getElementById('in-nilai-perolehan').value.trim();
-            item.nilaiLimit = document.getElementById('in-nilai-limit').value.trim();
+            item.jumlahNup = formatRibuan(document.getElementById('in-jumlah-nup').value);
+            item.nilaiPerolehan = formatRupiah(document.getElementById('in-nilai-perolehan').value);
+            item.nilaiLimit = formatRupiah(document.getElementById('in-nilai-limit').value);
             saveData();
             pushItemToCloud(item);
             closeModal('modal-selesai');
@@ -1700,6 +1700,29 @@
 
         function escapeAttr(str) {
             return String(str || '').replace(/"/g, '&quot;');
+        }
+
+        // Format angka dengan pemisah ribuan titik (contoh: 1.000 atau 1.000.000)
+        function formatRibuan(val) {
+            const digits = String(val || '').replace(/\D/g, '');
+            if (!digits) return '';
+            return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+
+        // Format nominal ke Rp(ANGKA),-. (contoh: Rp1.000.000,-)
+        function formatRupiah(val) {
+            const formatted = formatRibuan(val);
+            if (!formatted) return '';
+            return `Rp${formatted},-`;
+        }
+
+        function formatInputRibuan(input) {
+            input.value = formatRibuan(input.value);
+        }
+
+        function formatInputRupiah(input) {
+            const formatted = formatRupiah(input.value);
+            input.value = formatted;
         }
     </script>
 </body>
