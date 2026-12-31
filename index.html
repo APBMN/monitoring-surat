@@ -379,20 +379,6 @@
                     <label class="block font-semibold text-slate-700 mb-1">Link Google Drive / File Surat Jadi <span class="text-red-500">*</span></label>
                     <input type="url" id="in-final-url" required placeholder="https://drive.google.com/file/d/..." class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <div>
-                        <label class="block font-semibold text-slate-700 mb-1">Jumlah NUP</label>
-                        <input type="text" id="in-final-nup" placeholder="Contoh: 5" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
-                    </div>
-                    <div>
-                        <label class="block font-semibold text-slate-700 mb-1">Nilai Perolehan</label>
-                        <input type="text" id="in-final-perolehan" placeholder="Contoh: Rp 100.000.000" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
-                    </div>
-                    <div>
-                        <label class="block font-semibold text-slate-700 mb-1">Nilai Limit</label>
-                        <input type="text" id="in-final-limit" placeholder="Contoh: Rp 85.000.000" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
-                    </div>
-                </div>
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Nomor Surat Jadi / Catatan Akhir (Opsional)</label>
                     <input type="text" id="in-final-note" placeholder="Contoh: SK telah ditandatangani & siap diunduh" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
@@ -1648,24 +1634,6 @@
             closeModal('modal-selesai');
             renderAll();
             showToast(isEdit ? 'Isian surat selesai berhasil diperbarui!' : 'Surat jadi berhasil diunggah ke menu Selesai!', 'success');
-        }
-
-        function handleConfirmSelesai(e) {
-            e.preventDefault();
-            const item = state.items.find(i => i.id === activeSelesaiId);
-            if (!item) return;
-            item.stage = 'selesai';
-            item.posisi = 'Sekjen';
-            item.finalFileUrl = document.getElementById('in-final-url').value.trim();
-            item.jumlahNup = document.getElementById('in-final-nup').value.trim();
-            item.nilaiPerolehan = document.getElementById('in-final-perolehan').value.trim();
-            item.nilaiLimit = document.getElementById('in-final-limit').value.trim();
-            item.finalNote = document.getElementById('in-final-note').value.trim();
-            saveData();
-            pushItemToCloud(item);
-            closeModal('modal-selesai');
-            renderAll();
-            showToast('Surat jadi berhasil diunggah ke menu Selesai!', 'success');
         }
 
         // ==================== AKSI: HAPUS USULAN ====================
