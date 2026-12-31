@@ -1361,14 +1361,19 @@
             if (!item) return;
             activeVerifId = id;
 
-            // Sinkronkan dengan Master Checklist terbaru sesuai klasifikasi surat
-            const templateLabels = masterChecklist[item.klasifikasi] || DEFAULT_MASTER_CHECKLIST['Surat Lain'] || [];
-            const existingMap = new Map(item.checklist.map(c => [c.label.trim().toLowerCase(), { ...c }]));
+            // Sinkronkan 100% dengan Master Checklist terbaru sesuai klasifikasi surat
+            const templateLabels = Array.isArray(masterChecklist[item.klasifikasi])
+                ? masterChecklist[item.klasifikasi]
+                : (DEFAULT_MASTER_CHECKLIST[item.klasifikasi] || DEFAULT_MASTER_CHECKLIST['Surat Lain'] || []);
+            const existingMap = new Map(
+                (Array.isArray(item.checklist) ? item.checklist : [])
+                    .map(c => [String(c.label || '').trim().toLowerCase(), { ...c }])
+            );
+
             tempChecklist = templateLabels.map(label => {
-                const key = label.trim().toLowerCase();
+                const key = String(label || '').trim().toLowerCase();
                 if (existingMap.has(key)) {
                     const existing = existingMap.get(key);
-                    existingMap.delete(key);
                     return {
                         label,
                         checked: !!existing.checked,
@@ -1376,14 +1381,6 @@
                     };
                 }
                 return { label, checked: false, notRequired: false };
-            });
-            // Pertahankan item tambahan khusus yang sudah pernah ditambahkan manual pada surat ini
-            existingMap.forEach(extra => {
-                tempChecklist.push({
-                    label: extra.label,
-                    checked: !!extra.checked,
-                    notRequired: !!extra.notRequired
-                });
             });
 
             document.getElementById('verif-info-box').innerHTML = `
