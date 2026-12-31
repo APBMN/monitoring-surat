@@ -216,8 +216,22 @@
             </div>
 
             <!-- Daftar Kartu Monitoring Pihak 2 -->
-            <div id="p2-cards-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <!-- Diisi dinamis oleh JS -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+                                <th class="py-3 px-4">Kantor Pertanahan / Surat</th>
+                                <th class="py-3 px-3">Klasifikasi</th>
+                                <th class="py-3 px-3">Status</th>
+                                <th class="py-3 px-4 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="p2-list-body" class="divide-y divide-slate-200 text-xs">
+                            <!-- Diisi dinamis oleh JS -->
+                        </tbody>
+                    </table>
+                </div>
             </div>
             <div id="p2-empty" class="hidden bg-white rounded-xl border border-slate-200 py-12 text-center">
                 <i data-lucide="file-plus-2" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
@@ -541,6 +555,22 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL 8: RINCIAN USULAN (KANTAH) ==================== -->
+    <div id="modal-rincian-p2" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-[1px] flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-3.5 bg-brand text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="file-text" class="w-4 h-4 text-amber-300"></i>
+                    <h3 class="font-semibold text-sm">Rincian Status Usulan</h3>
+                </div>
+                <button type="button" onclick="closeModal('modal-rincian-p2')" class="p-1 rounded hover:bg-white/15"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="rincian-p2-content" class="p-5 overflow-y-auto space-y-3.5 text-xs">
+                <!-- Diisi dinamis oleh JS -->
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== TOAST NOTIFICATION ==================== -->
     <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
 
@@ -675,9 +705,12 @@
                     data = JSON.parse(text);
                 } catch (parseErr) {
                     console.error('Respon bukan JSON dari Google Apps Script:', text.slice(0, 300));
-                    throw new Error('Respon Apps Script bukan JSON (pastikan Deploy -> Versi Baru -> Siapa saja/Anyone).');
+                    setSyncIndicator('error', 'Respon Error');
+                    if (showNotif) showToast('Respon server Google Sheets tidak valid.', 'error');
+                    return;
                 }
-                if (data.status === 'ok') {
+
+                if (data && data.status === 'ok') {
                     if (Array.isArray(data.items)) {
                         state.items = data.items;
                         saveData();
@@ -686,83 +719,17 @@
                         masterChecklist = data.masterChecklist;
                         saveMasterChecklist();
                     }
-                    renderAll();
                     setSyncIndicator('online', 'Online');
-                    if (showNotif) showToast('Data berhasil disegarkan!', 'success');
+                    renderAll();
+                    if (showNotif) showToast('Data berhasil disinkronkan!', 'success');
                 } else {
                     setSyncIndicator('error', 'Gagal Sinkron');
-                    if (showNotif) showToast('Gagal sinkron: ' + (data.message || 'Status tidak ok'), 'error');
+                    if (showNotif) showToast('Gagal memuat data dari Google Sheets.', 'error');
                 }
             } catch (err) {
-                console.warn('Sinkronisasi cloud gagal, menggunakan data lokal:', err.message);
-                setSyncIndicator('error', 'Offline / Lokal');
-                if (showNotif) showToast('Error: ' + err.message, 'error');
-            }
-        }
-
-        async function pushItemToCloud(item) {
-            setSyncIndicator('loading', 'Menyimpan...');
-            try {
-                const res = await fetch(API_URL, {
-                    method: 'POST',
-                    redirect: 'follow',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({ action: 'saveItem', item })
-                });
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                setSyncIndicator('online', 'Online');
-            } catch (err) {
-                console.error('Error pushItemToCloud:', err);
-                setSyncIndicator('error', 'Offline / Lokal');
-                showToast('Tersimpan lokal (gagal kirim: ' + err.message + ')', 'error');
-            }
-        }
-
-        async function pushMasterChecklistToCloud() {
-            setSyncIndicator('loading', 'Menyimpan...');
-            try {
-                const res = await fetch(API_URL, {
-                    method: 'POST',
-                    redirect: 'follow',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({ action: 'saveMasterChecklist', masterChecklist })
-                });
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                setSyncIndicator('online', 'Online');
-            } catch (err) {
-                console.error('Error pushMasterChecklistToCloud:', err);
-                setSyncIndicator('error', 'Offline / Lokal');
-            }
-        }
-
-        async function deleteItemFromCloud(id) {
-            setSyncIndicator('loading', 'Menghapus...');
-            try {
-                const res = await fetch(API_URL, {
-                    method: 'POST',
-                    redirect: 'follow',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({ action: 'deleteItem', id })
-                });
-                const text = await res.text();
-                let data = {};
-                try { data = JSON.parse(text); } catch (e) {}
-                if (!res.ok || data.status === 'error') {
-                    throw new Error(data.message || ('HTTP ' + res.status));
-                }
-                setSyncIndicator('online', 'Online');
-            } catch (err) {
-                console.error('Error deleteItemFromCloud:', err);
-                setSyncIndicator('error', 'Offline / Lokal');
-                showToast('Gagal hapus di Sheets: ' + err.message + ' (cek Code.gs & Deploy Versi Baru)', 'error');
-            }
-        }
-
-        function saveMasterChecklist() {
-            try {
-                localStorage.setItem(CHECKLIST_KEY, JSON.stringify(masterChecklist));
-            } catch (e) {
-                showToast('Gagal menyimpan master checklist.', 'error');
+                console.error('Gagal sinkronisasi:', err);
+                setSyncIndicator('error', 'Offline');
+                if (showNotif) showToast('Tidak dapat terhubung ke server (mode offline).', 'error');
             }
         }
 
@@ -770,41 +737,72 @@
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
             } catch (e) {
-                showToast('Gagal menyimpan ke memori browser (kuota penuh).', 'error');
+                console.warn('Gagal menyimpan data lokal:', e);
             }
         }
 
-        // ==================== LOGIN, LOGOUT & NAVIGASI PERAN ====================
-        function switchRole(role) {
-            if (role === 'pihak1' && !state.p1LoggedIn) {
+        function saveMasterChecklist() {
+            try {
+                localStorage.setItem(CHECKLIST_KEY, JSON.stringify(masterChecklist));
+            } catch (e) {
+                console.warn('Gagal menyimpan master checklist lokal:', e);
+            }
+        }
+
+        async function pushItemToCloud(item) {
+            if (window.location.protocol === 'blob:' || window.location.hostname.includes('scf.usercontent.goog')) return;
+            try {
+                await fetch(API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'saveItem', item })
+                });
+            } catch (err) {
+                console.error('Gagal mengirim item ke cloud:', err);
+            }
+        }
+
+        async function pushMasterChecklistToCloud() {
+            if (window.location.protocol === 'blob:' || window.location.hostname.includes('scf.usercontent.goog')) return;
+            try {
+                await fetch(API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'saveMasterChecklist', masterChecklist })
+                });
+            } catch (err) {
+                console.error('Gagal mengirim master checklist ke cloud:', err);
+            }
+        }
+
+        async function deleteItemFromCloud(id) {
+            if (window.location.protocol === 'blob:' || window.location.hostname.includes('scf.usercontent.goog')) return;
+            try {
+                await fetch(API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'deleteItem', id })
+                });
+            } catch (err) {
+                console.error('Gagal menghapus item di cloud:', err);
+            }
+        }
+
+        // ==================== NAVIGASI ROLE & TAB ====================
+        function switchRole(targetRole) {
+            if (targetRole === 'pihak1' && !state.p1LoggedIn) {
+                document.getElementById('login-error').classList.add('hidden');
                 document.getElementById('login-username').value = '';
                 document.getElementById('login-password').value = '';
-                document.getElementById('login-error').classList.add('hidden');
                 document.getElementById('modal-login-p1').classList.remove('hidden');
                 lucide.createIcons();
                 return;
             }
-            applyRoleView(role);
-        }
-
-        function handleLoginP1(e) {
-            e.preventDefault();
-            const u = document.getElementById('login-username').value.trim();
-            const p = document.getElementById('login-password').value;
-            if (u === P1_USER && p === P1_PASS) {
-                state.p1LoggedIn = true;
-                closeModal('modal-login-p1');
-                applyRoleView('pihak1');
-                showToast('Login berhasil!', 'success');
-            } else {
-                document.getElementById('login-error').classList.remove('hidden');
-            }
-        }
-
-        function logoutPihak1() {
-            state.p1LoggedIn = false;
-            applyRoleView('pihak2');
-            showToast('Anda telah keluar dari akun Pengolah Pusat.', 'info');
+            applyRoleView(targetRole);
+            renderAll();
         }
 
         function applyRoleView(role) {
@@ -820,62 +818,298 @@
                 b1.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition bg-white text-brand shadow-sm';
                 b2.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition text-blue-100 hover:bg-white/10';
             } else {
-                v2.classList.remove('hidden');
                 v1.classList.add('hidden');
+                v2.classList.remove('hidden');
                 b2.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition bg-white text-brand shadow-sm';
                 b1.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition text-blue-100 hover:bg-white/10';
             }
+        }
+
+        function handleLoginP1(e) {
+            e.preventDefault();
+            const u = document.getElementById('login-username').value.trim();
+            const p = document.getElementById('login-password').value;
+            const errEl = document.getElementById('login-error');
+
+            if (u === P1_USER && p === P1_PASS) {
+                state.p1LoggedIn = true;
+                errEl.classList.add('hidden');
+                closeModal('modal-login-p1');
+                applyRoleView('pihak1');
+                renderAll();
+                showToast('Berhasil login sebagai Pengolah Pusat!', 'success');
+            } else {
+                errEl.classList.remove('hidden');
+            }
+        }
+
+        function logoutPihak1() {
+            state.p1LoggedIn = false;
+            applyRoleView('pihak2');
             renderAll();
+            showToast('Anda telah keluar dari Pengolah Pusat.', 'info');
         }
 
         function switchP1Tab(tab) {
             state.p1Tab = tab;
             ['verifikasi', 'pengonsepan', 'selesai'].forEach(t => {
                 const btn = document.getElementById(`p1-tab-${t}`);
-                const active = t === tab;
-                btn.className = active
+                if (!btn) return;
+                btn.className = t === tab
                     ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition bg-brand text-white'
                     : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition text-slate-600 hover:bg-slate-100';
             });
             renderAll();
         }
 
-        // ==================== RENDER UTAMA ====================
-        function getFilteredItemsForCurrentView() {
-            if (state.role === 'pihak1') {
-                const q = (document.getElementById('p1-search')?.value || '').toLowerCase();
-                return state.items.filter(item => {
-                    const haystack = `${item.provinsi || ''} ${item.kantah} ${item.nomor} ${item.tanggalSurat || ''} ${item.perihal} ${item.klasifikasi} ${item.klasifikasiLain} ${item.statusVerifikasi || ''}`.toLowerCase();
-                    return haystack.includes(q);
-                });
-            } else {
-                const q = (document.getElementById('p2-search')?.value || '').toLowerCase();
-                const stageFilter = document.getElementById('p2-filter-stage')?.value || 'all';
-                return state.items.filter(item => {
-                    if (stageFilter !== 'all' && item.stage !== stageFilter) return false;
-                    const haystack = `${item.provinsi || ''} ${item.kantah} ${item.nomor} ${item.tanggalSurat || ''} ${item.perihal} ${item.klasifikasi} ${item.klasifikasiLain} ${item.statusVerifikasi || ''}`.toLowerCase();
-                    return haystack.includes(q);
-                });
-            }
-        }
-
         function renderAll() {
-            const filteredForStats = getFilteredItemsForCurrentView();
-            const countVerif = filteredForStats.filter(i => i.stage === 'verifikasi').length;
-            const countKonsep = filteredForStats.filter(i => i.stage === 'pengonsepan').length;
-            const countSelesai = filteredForStats.filter(i => i.stage === 'selesai').length;
+            const total = state.items.length;
+            const verif = state.items.filter(i => i.stage === 'verifikasi').length;
+            const konsep = state.items.filter(i => i.stage === 'pengonsepan').length;
+            const selesai = state.items.filter(i => i.stage === 'selesai').length;
 
-            document.getElementById('stat-total').textContent = filteredForStats.length;
-            document.getElementById('stat-verifikasi').textContent = countVerif;
-            document.getElementById('stat-konsep').textContent = countKonsep;
-            document.getElementById('stat-selesai').textContent = countSelesai;
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-verifikasi').textContent = verif;
+            document.getElementById('stat-konsep').textContent = konsep;
+            document.getElementById('stat-selesai').textContent = selesai;
 
-            document.getElementById('badge-p1-verif').textContent = countVerif;
-            document.getElementById('badge-p1-konsep').textContent = countKonsep;
-            document.getElementById('badge-p1-selesai').textContent = countSelesai;
+            document.getElementById('badge-p1-verif').textContent = verif;
+            document.getElementById('badge-p1-konsep').textContent = konsep;
+            document.getElementById('badge-p1-selesai').textContent = selesai;
+
+            const head = document.getElementById('p1-table-head');
+            if (head) {
+                if (state.p1Tab === 'verifikasi') {
+                    head.innerHTML = `
+                        <th class="py-3 px-4">Kantor Pertanahan / Surat</th>
+                        <th class="py-3 px-3">Klasifikasi</th>
+                        <th class="py-3 px-3">Berkas</th>
+                        <th class="py-3 px-3">Status & Progres</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
+                    `;
+                } else if (state.p1Tab === 'pengonsepan') {
+                    head.innerHTML = `
+                        <th class="py-3 px-4">Kantor Pertanahan / Surat</th>
+                        <th class="py-3 px-3">Klasifikasi</th>
+                        <th class="py-3 px-3">Posisi Berkas</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
+                    `;
+                } else {
+                    head.innerHTML = `
+                        <th class="py-3 px-4">Kantor Pertanahan / Surat</th>
+                        <th class="py-3 px-3">Klasifikasi</th>
+                        <th class="py-3 px-3">Surat Jadi & Rincian</th>
+                        <th class="py-3 px-4 text-right">Status / Aksi</th>
+                    `;
+                }
+            }
 
             renderPihak1Table();
             renderPihak2Cards();
+            lucide.createIcons();
+        }
+
+        // ==================== RENDER LIST MONITORING PIHAK 2 ====================
+        function renderPihak2Cards() {
+            const tbody = document.getElementById('p2-list-body');
+            const empty = document.getElementById('p2-empty');
+            const q = (document.getElementById('p2-search').value || '').toLowerCase();
+            const stageFilter = document.getElementById('p2-filter-stage').value;
+
+            const list = state.items.filter(item => {
+                if (stageFilter !== 'all' && item.stage !== stageFilter) return false;
+                const haystack = `${item.provinsi || ''} ${item.kantah} ${item.nomor} ${item.tanggalSurat || ''} ${item.perihal} ${item.klasifikasi} ${item.klasifikasiLain} ${item.statusVerifikasi || ''}`.toLowerCase();
+                return haystack.includes(q);
+            });
+
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            if (list.length === 0) {
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            list.forEach(item => {
+                const klasifikasiText = item.klasifikasi === 'Surat Lain' && item.klasifikasiLain
+                    ? `Surat Lain (${escapeHtml(item.klasifikasiLain)})`
+                    : escapeHtml(item.klasifikasi);
+
+                let statusBadge = '';
+                if (item.stage === 'verifikasi') {
+                    const isPerbaikan = item.statusVerifikasi === 'Perbaikan';
+                    const isProses = item.statusVerifikasi === 'Proses Pengecekan';
+                    statusBadge = isPerbaikan
+                        ? '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200 whitespace-nowrap">Perbaikan</span>'
+                        : isProses
+                        ? '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">Proses Pengecekan</span>'
+                        : '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-300 whitespace-nowrap">Belum Dicek</span>';
+                } else if (item.stage === 'pengonsepan') {
+                    const posCls = item.posisi === 'Perbaikan'
+                        ? 'bg-red-50 text-red-700 border-red-200'
+                        : 'bg-blue-50 text-blue-700 border-blue-200';
+                    statusBadge = `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold border ${posCls} whitespace-nowrap">Pengonsepan: ${escapeHtml(item.posisi)}</span>`;
+                } else {
+                    statusBadge = '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">Selesai</span>';
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition align-top';
+                tr.innerHTML = `
+                    <td class="py-3 px-4">
+                        <div class="font-semibold text-slate-800">${escapeHtml(item.kantah)}</div>
+                        ${item.provinsi ? `<div class="text-[10px] font-medium text-blue-700">${escapeHtml(item.provinsi)}</div>` : ''}
+                        <div class="text-[11px] text-slate-500">${escapeHtml(item.nomor)} &bull; Tgl Surat: ${escapeHtml(formatTanggalSurat(item.tanggalSurat || item.tanggalMasuk))}</div>
+                        <div class="text-[11px] text-slate-700 mt-0.5 max-w-md">${escapeHtml(item.perihal)}</div>
+                    </td>
+                    <td class="py-3 px-3 whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium">${klasifikasiText}</span>
+                    </td>
+                    <td class="py-3 px-3 whitespace-nowrap">${statusBadge}</td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                        <div class="inline-flex flex-wrap justify-end items-center gap-1.5">
+                            <button type="button" onclick="openRincianP2Modal('${item.id}')"
+                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 font-semibold text-[11px] transition">
+                                <i data-lucide="eye" class="w-3.5 h-3.5"></i> Cek Rincian
+                            </button>
+                            ${item.stage === 'selesai' && item.finalFileUrl ? `
+                                <a href="${escapeAttr(item.finalFileUrl)}" target="_blank" rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-semibold text-[11px] transition">
+                                    <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Unduh / Lihat Surat Jadi
+                                </a>
+                            ` : ''}
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openRincianP2Modal(id) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+
+            const klasifikasiText = item.klasifikasi === 'Surat Lain' && item.klasifikasiLain
+                ? `Surat Lain (${escapeHtml(item.klasifikasiLain)})`
+                : escapeHtml(item.klasifikasi);
+
+            let statusBadge = '';
+            let detailBox = '';
+
+            if (item.stage === 'verifikasi') {
+                const isPerbaikan = item.statusVerifikasi === 'Perbaikan';
+                const isProses = item.statusVerifikasi === 'Proses Pengecekan';
+
+                statusBadge = isPerbaikan
+                    ? '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">Perbaikan / Belum Lengkap</span>'
+                    : isProses
+                    ? '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Proses Pengecekan</span>'
+                    : '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-300">Belum Dicek</span>';
+
+                const missingItems = (item.checklist || []).filter(c => !c.checked && !c.notRequired).map(c => `<li>${escapeHtml(c.label)}</li>`).join('');
+                const boxCls = isPerbaikan
+                    ? 'bg-red-50 border border-red-200 text-red-900'
+                    : isProses
+                    ? 'bg-amber-50 border border-amber-200 text-amber-900'
+                    : 'bg-slate-50 border border-slate-200 text-slate-700';
+
+                const titleMsg = isPerbaikan
+                    ? 'Kekurangan Berkas dari Pusat (Perlu Perbaikan):'
+                    : isProses
+                    ? 'Status: Berkas sedang dalam proses pengecekan oleh Pusat'
+                    : 'Status: Menunggu pengecekan berkas oleh Pusat';
+
+                detailBox = `
+                    <div class="rounded-lg p-3 text-[11px] ${boxCls}">
+                        <div class="font-semibold mb-1">${titleMsg}</div>
+                        ${item.catatanKekurangan ? `<p class="mb-1.5">${escapeHtml(item.catatanKekurangan)}</p>` : ''}
+                        ${isPerbaikan && missingItems ? `<ul class="list-disc pl-4 space-y-0.5 mb-2">${missingItems}</ul>` : ''}
+                        ${item.catatanPerbaikanP2 ? `<p class="text-blue-700 font-medium mt-1">Catatan perbaikan terakhir Anda: ${escapeHtml(item.catatanPerbaikanP2)}</p>` : ''}
+                        ${isPerbaikan ? `
+                            <button type="button" onclick="closeModal('modal-rincian-p2'); openPerbaikanModal('${item.id}')"
+                                class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 text-white hover:bg-red-700 font-semibold text-[11px] transition">
+                                <i data-lucide="wrench" class="w-3.5 h-3.5"></i> Kirim Perbaikan
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+            } else if (item.stage === 'pengonsepan') {
+                statusBadge = '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">Tahap Pengonsepan</span>';
+                const pipeline = ['Pengolah', 'Kasubag', 'Kabag', 'Kabiro', 'Sekjen'];
+                const activeIdx = pipeline.indexOf(item.posisi);
+                const stepsHtml = pipeline.map((step, i) => {
+                    const isDone = activeIdx !== -1 && i < activeIdx;
+                    const isNow = step === item.posisi;
+                    const dot = isNow ? 'bg-blue-700 ring-2 ring-blue-200' : isDone ? 'bg-emerald-500' : 'bg-slate-300';
+                    const txt = isNow ? 'font-bold text-blue-800' : isDone ? 'text-emerald-700' : 'text-slate-400';
+                    return `<div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full ${dot}"></span><span class="text-[10px] ${txt}">${step}</span></div>`;
+                }).join('<span class="text-slate-300 text-[10px]">›</span>');
+
+                detailBox = `
+                    <div class="rounded-lg p-3 bg-blue-50/70 border border-blue-200">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-semibold text-blue-900">Posisi Dokumen Saat Ini:</span>
+                            <span class="px-2 py-0.5 rounded text-[11px] font-bold ${item.posisi === 'Perbaikan' ? 'bg-red-100 text-red-700' : 'bg-blue-700 text-white'}">${escapeHtml(item.posisi)}</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">${stepsHtml}</div>
+                    </div>
+                `;
+            } else {
+                statusBadge = '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai (Surat Jadi)</span>';
+                detailBox = `
+                    <div class="rounded-lg p-3 bg-emerald-50 border border-emerald-200 space-y-2">
+                        <div class="text-[11px] font-semibold text-emerald-900">Surat jadi telah selesai diproses dan tersedia:</div>
+                        ${item.finalDate ? `<div class="text-[11px] font-medium text-emerald-800">Tanggal Surat Jadi: ${escapeHtml(formatTanggalSurat(item.finalDate))}</div>` : ''}
+                        ${(item.jumlahNup || item.nilaiPerolehan || item.nilaiLimit) ? `
+                            <div class="text-[11px] text-emerald-900 bg-white/70 border border-emerald-200/80 rounded-lg px-2.5 py-1.5 space-y-0.5">
+                                ${item.jumlahNup ? `<div><span class="font-semibold">Jumlah NUP:</span> ${escapeHtml(formatRibuan(item.jumlahNup))}</div>` : ''}
+                                ${item.nilaiPerolehan ? `<div><span class="font-semibold">Nilai Perolehan:</span> ${escapeHtml(formatRupiah(item.nilaiPerolehan))}</div>` : ''}
+                                ${item.nilaiLimit ? `<div><span class="font-semibold">Nilai Limit:</span> ${escapeHtml(formatRupiah(item.nilaiLimit))}</div>` : ''}
+                            </div>
+                        ` : ''}
+                        ${item.finalNote ? `<p class="text-[11px] text-emerald-800">${escapeHtml(item.finalNote)}</p>` : ''}
+                        <a href="${escapeAttr(item.finalFileUrl)}" target="_blank" rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-semibold text-[11px] transition">
+                            <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Unduh / Lihat Surat Jadi
+                        </a>
+                    </div>
+                `;
+            }
+
+            document.getElementById('rincian-p2-content').innerHTML = `
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-slate-800 text-sm">${escapeHtml(item.kantah)}</div>
+                        ${item.provinsi ? `<div class="text-[11px] font-medium text-blue-700">${escapeHtml(item.provinsi)}</div>` : ''}
+                        <div class="text-[11px] text-slate-500">${escapeHtml(item.nomor)} &bull; Tgl Surat: ${escapeHtml(formatTanggalSurat(item.tanggalSurat || item.tanggalMasuk))}</div>
+                    </div>
+                    ${statusBadge}
+                </div>
+                <div class="text-xs text-slate-700 font-medium">${escapeHtml(item.perihal)}</div>
+                <div>
+                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">${klasifikasiText}</span>
+                </div>
+                ${detailBox}
+                <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <a href="${escapeAttr(item.driveUrl)}" target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1 text-blue-700 hover:underline font-medium">
+                        <i data-lucide="link" class="w-3.5 h-3.5"></i> Link Berkas Awal (Drive)
+                    </a>
+                    <div class="flex items-center gap-2">
+                        ${item.stage === 'verifikasi' ? `
+                            <button type="button" onclick="closeModal('modal-rincian-p2'); openEditUsulanModal('${item.id}')"
+                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Edit Usulan
+                            </button>
+                        ` : ''}
+                        <button type="button" onclick="closeModal('modal-rincian-p2')"
+                            class="px-3.5 py-1.5 rounded-lg bg-brand text-white hover:bg-blue-800 font-semibold transition">
+                            Tutup
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.getElementById('modal-rincian-p2').classList.remove('hidden');
             lucide.createIcons();
         }
 
@@ -1068,151 +1302,6 @@
                     `;
                 }
                 body.appendChild(tr);
-            });
-        }
-
-        // ==================== RENDER KARTU MONITORING PIHAK 2 ====================
-        function renderPihak2Cards() {
-            const container = document.getElementById('p2-cards-container');
-            const empty = document.getElementById('p2-empty');
-            const q = (document.getElementById('p2-search').value || '').toLowerCase();
-            const stageFilter = document.getElementById('p2-filter-stage').value;
-
-            const list = state.items.filter(item => {
-                if (stageFilter !== 'all' && item.stage !== stageFilter) return false;
-                const haystack = `${item.provinsi || ''} ${item.kantah} ${item.nomor} ${item.perihal} ${item.klasifikasi} ${item.klasifikasiLain}`.toLowerCase();
-                return haystack.includes(q);
-            });
-
-            container.innerHTML = '';
-            if (list.length === 0) {
-                empty.classList.remove('hidden');
-                return;
-            }
-            empty.classList.add('hidden');
-
-            list.forEach(item => {
-                const klasifikasiText = item.klasifikasi === 'Surat Lain' && item.klasifikasiLain
-                    ? `Surat Lain (${escapeHtml(item.klasifikasiLain)})`
-                    : escapeHtml(item.klasifikasi);
-
-                let statusBadge = '';
-                let detailBox = '';
-
-                if (item.stage === 'verifikasi') {
-                    const isPerbaikan = item.statusVerifikasi === 'Perbaikan';
-                    const isProses = item.statusVerifikasi === 'Proses Pengecekan';
-
-                    statusBadge = isPerbaikan
-                        ? '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">Perbaikan / Belum Lengkap</span>'
-                        : isProses
-                        ? '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Proses Pengecekan</span>'
-                        : '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-300">Belum Dicek</span>';
-
-                    const missingItems = item.checklist.filter(c => !c.checked && !c.notRequired).map(c => `<li>${escapeHtml(c.label)}</li>`).join('');
-                    const boxCls = isPerbaikan
-                        ? 'bg-red-50 border border-red-200 text-red-900'
-                        : isProses
-                        ? 'bg-amber-50 border border-amber-200 text-amber-900'
-                        : 'bg-slate-50 border border-slate-200 text-slate-700';
-
-                    const titleMsg = isPerbaikan
-                        ? 'Kekurangan Berkas dari Pusat (Perlu Perbaikan):'
-                        : isProses
-                        ? 'Status: Berkas sedang dalam proses pengecekan oleh Pusat'
-                        : 'Status: Menunggu pengecekan berkas oleh Pusat';
-
-                    detailBox = `
-                        <div class="rounded-lg p-3 text-[11px] ${boxCls}">
-                            <div class="font-semibold mb-1">${titleMsg}</div>
-                            ${item.catatanKekurangan ? `<p class="mb-1.5">${escapeHtml(item.catatanKekurangan)}</p>` : ''}
-                            ${isPerbaikan && missingItems ? `<ul class="list-disc pl-4 space-y-0.5 mb-2">${missingItems}</ul>` : ''}
-                            ${item.catatanPerbaikanP2 ? `<p class="text-blue-700 font-medium mt-1">Catatan perbaikan terakhir Anda: ${escapeHtml(item.catatanPerbaikanP2)}</p>` : ''}
-                            ${isPerbaikan ? `
-                                <button type="button" onclick="openPerbaikanModal('${item.id}')"
-                                    class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 text-white hover:bg-red-700 font-semibold text-[11px] transition">
-                                    <i data-lucide="wrench" class="w-3.5 h-3.5"></i> Kirim Perbaikan
-                                </button>
-                            ` : ''}
-                        </div>
-                    `;
-                } else if (item.stage === 'pengonsepan') {
-                    statusBadge = '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">Tahap Pengonsepan</span>';
-                    const pipeline = ['Pengolah', 'Kasubag', 'Kabag', 'Kabiro', 'Sekjen'];
-                    const activeIdx = pipeline.indexOf(item.posisi);
-                    const stepsHtml = pipeline.map((step, i) => {
-                        const isDone = activeIdx !== -1 && i < activeIdx;
-                        const isNow = step === item.posisi;
-                        const dot = isNow ? 'bg-blue-700 ring-2 ring-blue-200' : isDone ? 'bg-emerald-500' : 'bg-slate-300';
-                        const txt = isNow ? 'font-bold text-blue-800' : isDone ? 'text-emerald-700' : 'text-slate-400';
-                        return `<div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full ${dot}"></span><span class="text-[10px] ${txt}">${step}</span></div>`;
-                    }).join('<span class="text-slate-300 text-[10px]">›</span>');
-
-                    detailBox = `
-                        <div class="rounded-lg p-3 bg-blue-50/70 border border-blue-200">
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="text-[11px] font-semibold text-blue-900">Posisi Dokumen Saat Ini:</span>
-                                <span class="px-2 py-0.5 rounded text-[11px] font-bold ${item.posisi === 'Perbaikan' ? 'bg-red-100 text-red-700' : 'bg-blue-700 text-white'}">${escapeHtml(item.posisi)}</span>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-1.5">${stepsHtml}</div>
-                        </div>
-                    `;
-                } else {
-                    statusBadge = '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Selesai (Surat Jadi)</span>';
-                    detailBox = `
-                        <div class="rounded-lg p-3 bg-emerald-50 border border-emerald-200 space-y-2">
-                            <div class="text-[11px] font-semibold text-emerald-900">Surat jadi telah selesai diproses dan tersedia:</div>
-                            ${item.finalDate ? `<div class="text-[11px] font-medium text-emerald-800">Tanggal Surat Jadi: ${escapeHtml(formatTanggalSurat(item.finalDate))}</div>` : ''}
-                            ${(item.jumlahNup || item.nilaiPerolehan || item.nilaiLimit) ? `
-                                <div class="text-[11px] text-emerald-900 bg-white/70 border border-emerald-200/80 rounded-lg px-2.5 py-1.5 space-y-0.5">
-                                    ${item.jumlahNup ? `<div><span class="font-semibold">Jumlah NUP:</span> ${escapeHtml(formatRibuan(item.jumlahNup))}</div>` : ''}
-                                    ${item.nilaiPerolehan ? `<div><span class="font-semibold">Nilai Perolehan:</span> ${escapeHtml(formatRupiah(item.nilaiPerolehan))}</div>` : ''}
-                                    ${item.nilaiLimit ? `<div><span class="font-semibold">Nilai Limit:</span> ${escapeHtml(formatRupiah(item.nilaiLimit))}</div>` : ''}
-                                </div>
-                            ` : ''}
-                            ${item.finalNote ? `<p class="text-[11px] text-emerald-800">${escapeHtml(item.finalNote)}</p>` : ''}
-                            <a href="${escapeAttr(item.finalFileUrl)}" target="_blank" rel="noopener noreferrer"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-semibold text-[11px] transition">
-                                <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Unduh / Lihat Surat Jadi
-                            </a>
-                        </div>
-                    `;
-                }
-
-                const card = document.createElement('div');
-                card.className = 'bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3 flex flex-col justify-between';
-                card.innerHTML = `
-                    <div class="space-y-2.5">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <div class="font-bold text-slate-800 text-sm">${escapeHtml(item.kantah)}</div>
-                                ${item.provinsi ? `<div class="text-[11px] font-medium text-blue-700">${escapeHtml(item.provinsi)}</div>` : ''}
-                                <div class="text-[11px] text-slate-500">${escapeHtml(item.nomor)} &bull; Tgl Surat: ${escapeHtml(formatTanggalSurat(item.tanggalSurat || item.tanggalMasuk))}</div>
-                            </div>
-                            ${statusBadge}
-                        </div>
-                        <div class="text-xs text-slate-700 font-medium">${escapeHtml(item.perihal)}</div>
-                        <div>
-                            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">${klasifikasiText}</span>
-                        </div>
-                        ${detailBox}
-                    </div>
-                    <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
-                        <a href="${escapeAttr(item.driveUrl)}" target="_blank" rel="noopener noreferrer"
-                            class="inline-flex items-center gap-1 text-blue-700 hover:underline font-medium">
-                            <i data-lucide="link" class="w-3.5 h-3.5"></i> Link Berkas Awal (Drive)
-                        </a>
-                        ${item.stage === 'verifikasi' ? `
-                            <div class="flex items-center gap-1.5">
-                                <button type="button" onclick="openEditUsulanModal('${item.id}')"
-                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
-                                    <i data-lucide="pencil" class="w-3 h-3"></i> Edit
-                                </button>
-                            </div>
-                        ` : ''}
-                    </div>
-                `;
-                container.appendChild(card);
             });
         }
 
