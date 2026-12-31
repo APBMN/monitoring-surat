@@ -262,6 +262,12 @@
                         <input type="text" id="in-nomor" required placeholder="Contoh: UP.01/102/2026" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600">
                     </div>
                     <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tanggal Surat Usulan <span class="text-red-500">*</span></label>
+                        <input type="date" id="in-tanggal-surat" required class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-blue-600">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
                         <label class="block font-semibold text-slate-700 mb-1">Klasifikasi Usulan <span class="text-red-500">*</span></label>
                         <select id="in-klasifikasi" onchange="toggleKlasifikasiLain()" required class="w-full h-9 px-2.5 border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-blue-600">
                             <option value="SK">SK</option>
@@ -269,10 +275,10 @@
                             <option value="Surat Lain">Surat Lain</option>
                         </select>
                     </div>
-                </div>
-                <div id="wrap-klasifikasi-lain" class="hidden">
-                    <label class="block font-semibold text-slate-700 mb-1">Keterangan Surat Lain <span class="text-red-500">*</span></label>
-                    <input type="text" id="in-klasifikasi-lain" placeholder="Jelaskan jenis surat lain yang diusulkan..." class="w-full h-9 px-3 border border-amber-400 bg-amber-50/40 rounded-lg focus:outline-none focus:border-blue-600">
+                    <div id="wrap-klasifikasi-lain" class="hidden">
+                        <label class="block font-semibold text-slate-700 mb-1">Keterangan Surat Lain <span class="text-red-500">*</span></label>
+                        <input type="text" id="in-klasifikasi-lain" placeholder="Jelaskan jenis surat lain..." class="w-full h-9 px-3 border border-amber-400 bg-amber-50/40 rounded-lg focus:outline-none focus:border-blue-600">
+                    </div>
                 </div>
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Perihal Usulan <span class="text-red-500">*</span></label>
@@ -847,7 +853,7 @@
             if (state.role === 'pihak1') {
                 const q = (document.getElementById('p1-search')?.value || '').toLowerCase();
                 return state.items.filter(item => {
-                    const haystack = `${item.provinsi || ''} ${item.kantah} ${item.nomor} ${item.perihal} ${item.klasifikasi} ${item.klasifikasiLain}`.toLowerCase();
+                    const haystack = `${item.provinsi || ''} ${item.kantah} ${item.nomor} ${item.tanggalSurat || ''} ${item.perihal} ${item.klasifikasi} ${item.klasifikasiLain} ${item.statusVerifikasi || ''}`.toLowerCase();
                     return haystack.includes(q);
                 });
             } else {
@@ -855,7 +861,7 @@
                 const stageFilter = document.getElementById('p2-filter-stage')?.value || 'all';
                 return state.items.filter(item => {
                     if (stageFilter !== 'all' && item.stage !== stageFilter) return false;
-                    const haystack = `${item.provinsi || ''} ${item.kantah} ${item.nomor} ${item.perihal} ${item.klasifikasi} ${item.klasifikasiLain}`.toLowerCase();
+                    const haystack = `${item.provinsi || ''} ${item.kantah} ${item.nomor} ${item.tanggalSurat || ''} ${item.perihal} ${item.klasifikasi} ${item.klasifikasiLain} ${item.statusVerifikasi || ''}`.toLowerCase();
                     return haystack.includes(q);
                 });
             }
@@ -882,6 +888,21 @@
         }
 
         // ==================== RENDER TABEL PIHAK 1 ====================
+        function getDateSortValue(item) {
+            if (item.tanggalSurat) {
+                const t = new Date(item.tanggalSurat).getTime();
+                if (!isNaN(t)) return t;
+            }
+            return Number.MAX_SAFE_INTEGER;
+        }
+
+        function formatTanggalSurat(dateStr) {
+            if (!dateStr) return '-';
+            const d = new Date(dateStr);
+            if (isNaN(d.getTime())) return dateStr;
+            return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
         function renderPihak1Table() {
             const head = document.getElementById('p1-table-head');
             const body = document.getElementById('p1-table-body');
@@ -890,32 +911,33 @@
 
             const list = state.items.filter(item => {
                 if (item.stage !== state.p1Tab) return false;
-                const haystack = `${item.provinsi || ''} ${item.kantah} ${item.nomor} ${item.perihal} ${item.klasifikasi} ${item.klasifikasiLain}`.toLowerCase();
+                const haystack = `${item.provinsi || ''} ${item.kantah} ${item.nomor} ${item.tanggalSurat || ''} ${item.perihal} ${item.klasifikasi} ${item.klasifikasiLain} ${item.statusVerifikasi || ''}`.toLowerCase();
                 return haystack.includes(q);
             });
 
+            // Pengurutan khusus per menu Pusat
             if (state.p1Tab === 'verifikasi') {
-                head.innerHTML = `
-                    <th class="py-3 px-4">Asal Kantah & Nomor</th>
-                    <th class="py-3 px-3">Klasifikasi</th>
-                    <th class="py-3 px-3">Berkas Drive</th>
-                    <th class="py-3 px-3">Status & Kekurangan</th>
-                    <th class="py-3 px-4 text-right">Aksi</th>
-                `;
+                const statusOrder = { 'Lengkap': 0, 'Proses Pengecekan': 1, 'Belum Dicek': 2, 'Perbaikan': 3 };
+                list.sort((a, b) => {
+                    const da = getDateSortValue(a);
+                    const db = getDateSortValue(b);
+                    if (da !== db) return da - db;
+                    const sa = statusOrder[a.statusVerifikasi] ?? 9;
+                    const sb = statusOrder[b.statusVerifikasi] ?? 9;
+                    return sa - sb;
+                });
             } else if (state.p1Tab === 'pengonsepan') {
-                head.innerHTML = `
-                    <th class="py-3 px-4">Asal Kantah & Nomor</th>
-                    <th class="py-3 px-3">Klasifikasi</th>
-                    <th class="py-3 px-3">Posisi Dokumen</th>
-                    <th class="py-3 px-4 text-right">Aksi</th>
-                `;
-            } else {
-                head.innerHTML = `
-                    <th class="py-3 px-4">Asal Kantah & Nomor</th>
-                    <th class="py-3 px-3">Klasifikasi</th>
-                    <th class="py-3 px-3">Surat Jadi</th>
-                    <th class="py-3 px-4 text-right">Status Akhir</th>
-                `;
+                const posOrder = { 'Pengolah': 0, 'Perbaikan': 1, 'Kasubag': 2, 'Kabag': 3, 'Kabiro': 4, 'Sekjen': 5 };
+                list.sort((a, b) => {
+                    const da = getDateSortValue(a);
+                    const db = getDateSortValue(b);
+                    if (da !== db) return da - db;
+                    const pa = posOrder[a.posisi] ?? 9;
+                    const pb = posOrder[b.posisi] ?? 9;
+                    return pa - pb;
+                });
+            } else if (state.p1Tab === 'selesai') {
+                list.sort((a, b) => getDateSortValue(a) - getDateSortValue(b));
             }
 
             body.innerHTML = '';
@@ -951,7 +973,7 @@
                         <td class="py-3 px-4">
                             <div class="font-semibold text-slate-800">${escapeHtml(item.kantah)}</div>
                             ${item.provinsi ? `<div class="text-[10px] font-medium text-blue-700">${escapeHtml(item.provinsi)}</div>` : ''}
-                            <div class="text-[11px] text-slate-500">${escapeHtml(item.nomor)} &bull; ${escapeHtml(item.tanggalMasuk)}</div>
+                            <div class="text-[11px] text-slate-500">${escapeHtml(item.nomor)} &bull; Tgl Surat: ${escapeHtml(formatTanggalSurat(item.tanggalSurat || item.tanggalMasuk))}</div>
                             <div class="text-[11px] text-slate-700 mt-0.5 max-w-xs">${escapeHtml(item.perihal)}</div>
                         </td>
                         <td class="py-3 px-3 whitespace-nowrap">
@@ -989,7 +1011,7 @@
                         <td class="py-3 px-4">
                             <div class="font-semibold text-slate-800">${escapeHtml(item.kantah)}</div>
                             ${item.provinsi ? `<div class="text-[10px] font-medium text-blue-700">${escapeHtml(item.provinsi)}</div>` : ''}
-                            <div class="text-[11px] text-slate-500">${escapeHtml(item.nomor)} &bull; ${escapeHtml(item.tanggalMasuk)}</div>
+                            <div class="text-[11px] text-slate-500">${escapeHtml(item.nomor)} &bull; Tgl Surat: ${escapeHtml(formatTanggalSurat(item.tanggalSurat || item.tanggalMasuk))}</div>
                             <div class="text-[11px] text-slate-700 mt-0.5 max-w-xs">${escapeHtml(item.perihal)}</div>
                         </td>
                         <td class="py-3 px-3 whitespace-nowrap">
@@ -1019,7 +1041,7 @@
                         <td class="py-3 px-4">
                             <div class="font-semibold text-slate-800">${escapeHtml(item.kantah)}</div>
                             ${item.provinsi ? `<div class="text-[10px] font-medium text-blue-700">${escapeHtml(item.provinsi)}</div>` : ''}
-                            <div class="text-[11px] text-slate-500">${escapeHtml(item.nomor)} &bull; ${escapeHtml(item.tanggalMasuk)}</div>
+                            <div class="text-[11px] text-slate-500">${escapeHtml(item.nomor)} &bull; Tgl Surat: ${escapeHtml(formatTanggalSurat(item.tanggalSurat || item.tanggalMasuk))}</div>
                             <div class="text-[11px] text-slate-700 mt-0.5 max-w-xs">${escapeHtml(item.perihal)}</div>
                         </td>
                         <td class="py-3 px-3 whitespace-nowrap">
@@ -1169,7 +1191,7 @@
                             <div>
                                 <div class="font-bold text-slate-800 text-sm">${escapeHtml(item.kantah)}</div>
                                 ${item.provinsi ? `<div class="text-[11px] font-medium text-blue-700">${escapeHtml(item.provinsi)}</div>` : ''}
-                                <div class="text-[11px] text-slate-500">${escapeHtml(item.nomor)} &bull; ${escapeHtml(item.tanggalMasuk)}</div>
+                                <div class="text-[11px] text-slate-500">${escapeHtml(item.nomor)} &bull; Tgl Surat: ${escapeHtml(formatTanggalSurat(item.tanggalSurat || item.tanggalMasuk))}</div>
                             </div>
                             ${statusBadge}
                         </div>
@@ -1215,6 +1237,7 @@
             document.getElementById('in-provinsi').value = item.provinsi || '';
             document.getElementById('in-kantah').value = item.kantah || '';
             document.getElementById('in-nomor').value = item.nomor || '';
+            document.getElementById('in-tanggal-surat').value = item.tanggalSurat || '';
             document.getElementById('in-klasifikasi').value = item.klasifikasi || 'SK';
             toggleKlasifikasiLain();
             document.getElementById('in-klasifikasi-lain').value = item.klasifikasiLain || '';
@@ -1253,6 +1276,7 @@
                     item.provinsi = document.getElementById('in-provinsi').value;
                     item.kantah = document.getElementById('in-kantah').value.trim();
                     item.nomor = document.getElementById('in-nomor').value.trim();
+                    item.tanggalSurat = document.getElementById('in-tanggal-surat').value;
                     item.klasifikasi = klasifikasi;
                     item.klasifikasiLain = document.getElementById('in-klasifikasi-lain').value.trim();
                     item.perihal = document.getElementById('in-perihal').value.trim();
@@ -1276,6 +1300,7 @@
                 provinsi: document.getElementById('in-provinsi').value,
                 kantah: document.getElementById('in-kantah').value.trim(),
                 nomor: document.getElementById('in-nomor').value.trim(),
+                tanggalSurat: document.getElementById('in-tanggal-surat').value,
                 klasifikasi: klasifikasi,
                 klasifikasiLain: document.getElementById('in-klasifikasi-lain').value.trim(),
                 perihal: document.getElementById('in-perihal').value.trim(),
