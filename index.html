@@ -379,9 +379,15 @@
                     <label class="block font-semibold text-slate-700 mb-1">Link Google Drive / File Surat Jadi <span class="text-red-500">*</span></label>
                     <input type="url" id="in-final-url" required placeholder="https://drive.google.com/file/d/..." class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
                 </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Nomor Surat Jadi / Catatan Akhir (Opsional)</label>
-                    <input type="text" id="in-final-note" placeholder="Contoh: SK telah ditandatangani & siap diunduh" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Nomor Surat Jadi / Catatan Akhir (Opsional)</label>
+                        <input type="text" id="in-final-note" placeholder="Contoh: SK telah ditandatangani & siap diunduh" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tanggal Surat Jadi</label>
+                        <input type="date" id="in-final-date" class="w-full h-9 px-3 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600">
+                    </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
@@ -1040,7 +1046,8 @@
                                 class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-semibold text-[11px]">
                                 <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Unduh / Lihat Surat Jadi
                             </a>
-                            ${item.finalNote ? `<p class="text-[11px] text-slate-500 mt-1">${escapeHtml(item.finalNote)}</p>` : ''}
+                            ${item.finalDate ? `<p class="text-[11px] font-medium text-emerald-700 mt-1">Tgl Surat Jadi: ${escapeHtml(formatTanggalSurat(item.finalDate))}</p>` : ''}
+                            ${item.finalNote ? `<p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(item.finalNote)}</p>` : ''}
                             ${(item.jumlahNup || item.nilaiPerolehan || item.nilaiLimit) ? `
                                 <div class="mt-1.5 text-[10px] text-slate-600 bg-slate-50 border border-slate-200 rounded px-2 py-1 space-y-0.5">
                                     ${item.jumlahNup ? `<div><strong>NUP:</strong> ${escapeHtml(item.jumlahNup)}</div>` : ''}
@@ -1155,6 +1162,7 @@
                     detailBox = `
                         <div class="rounded-lg p-3 bg-emerald-50 border border-emerald-200 space-y-2">
                             <div class="text-[11px] font-semibold text-emerald-900">Surat jadi telah selesai diproses dan tersedia:</div>
+                            ${item.finalDate ? `<div class="text-[11px] font-medium text-emerald-800">Tanggal Surat Jadi: ${escapeHtml(formatTanggalSurat(item.finalDate))}</div>` : ''}
                             ${(item.jumlahNup || item.nilaiPerolehan || item.nilaiLimit) ? `
                                 <div class="text-[11px] text-emerald-900 bg-white/70 border border-emerald-200/80 rounded-lg px-2.5 py-1.5 space-y-0.5">
                                     ${item.jumlahNup ? `<div><span class="font-semibold">Jumlah NUP:</span> ${escapeHtml(item.jumlahNup)}</div>` : ''}
@@ -1302,6 +1310,7 @@
                 posisi: 'Pengolah',
                 finalFileUrl: '',
                 finalNote: '',
+                finalDate: '',
                 jumlahNup: '',
                 nilaiPerolehan: '',
                 nilaiLimit: ''
@@ -1610,6 +1619,7 @@
             document.getElementById('selesai-info').innerHTML = `<strong>${escapeHtml(item.kantah)}</strong> — ${escapeHtml(item.nomor)}<br>${escapeHtml(item.perihal)}`;
             document.getElementById('in-final-url').value = item.finalFileUrl || '';
             document.getElementById('in-final-note').value = item.finalNote || '';
+            document.getElementById('in-final-date').value = item.finalDate || '';
             document.getElementById('in-jumlah-nup').value = item.jumlahNup || '';
             document.getElementById('in-nilai-perolehan').value = item.nilaiPerolehan || '';
             document.getElementById('in-nilai-limit').value = item.nilaiLimit || '';
@@ -1626,6 +1636,7 @@
             item.posisi = 'Sekjen';
             item.finalFileUrl = document.getElementById('in-final-url').value.trim();
             item.finalNote = document.getElementById('in-final-note').value.trim();
+            item.finalDate = document.getElementById('in-final-date').value;
             item.jumlahNup = document.getElementById('in-jumlah-nup').value.trim();
             item.nilaiPerolehan = document.getElementById('in-nilai-perolehan').value.trim();
             item.nilaiLimit = document.getElementById('in-nilai-limit').value.trim();
